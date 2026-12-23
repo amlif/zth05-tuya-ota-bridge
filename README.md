@@ -12,7 +12,14 @@ Until now, everyone reported that OTA from the stock firmware does not work and 
 flash (SWS) is needed. The reason is a mismatch inside the stock firmware itself, and it can be
 worked around with a specially built "bridge" OTA file. Both are explained below.
 
-> ⚠️ Use at your own risk. Tested on two devices with the identical stock build (see "Which devices").
+> **Update 23.12.2026:** After the first version of this page I tested the **official, unmodified
+> ZigbeeTLc `TS0201W` firmware** on one of these sensors, and **it works**: temperature, humidity and
+> the display numbers are fine, only the smiley is not shown. So the board is wired like the Wing board
+> after all, and the SCL/SDA labels on the PCB are misleading. Sections 4 and 5 are corrected below.
+> This means: after the one-time bridge update, the normal ZigbeeTLc updates that Zigbee2MQTT
+> offers can simply be installed.
+
+> ⚠️ Use at your own risk. Tested on three devices with the identical stock build (see "Which devices").
 > If something goes wrong, the device can always be recovered by wire (see "Recovery").
 
 ---
@@ -88,10 +95,23 @@ ZigbeeTLc firmware binary for this board.
 
 ## 4. The firmware for this board
 
-The stock ZigbeeTLc image `TS0201W` (board file `board_ts0201_wing.h`) does **not** work on this
-square board: the sensor and the display stay dead.
+**Short version: the official ZigbeeTLc `TS0201W` image works** (sensor and display), only the smiley
+is missing, and the battery percentage is calculated for 2×AAA instead of CR2032. The voltage itself is
+correct.
 
-I measured the ZTU module pins against the test pads (continuity and resistance):
+How I got there:
+
+- The test pads on the PCB are labelled `SCL` and `SDA`. Measured against the ZTU module, the pad
+  labelled `SCL` goes to pin 10 (PD2) and the pad labelled `SDA` to pin 9 (PC3). The official Wing board
+  file uses the opposite (SCL = PC3, SDA = PD2). So I first assumed the lines were swapped.
+- My own build (patch below) tried both pin orders automatically, so it worked either way and did not
+  show which one is right.
+- Then I sent the official `TS0201W` v0.1.4.1 image by OTA to one sensor that already ran my build.
+  It reads the sensor fine. So the real wiring is the Wing wiring, and **the PCB labels are misleading**.
+- The display driver of the official image (`lcd_zy_zth02pro.c`) uses the same LCD controller and the
+  same digit layout as `lcd_zth05.c`. Only the smiley segments are not driven.
+
+Measured pins (for wired flashing):
 
 | Test pad | ZTU pin | GPIO |
 |---|---|---|
@@ -100,24 +120,18 @@ I measured the ZTU module pins against the test pads (continuity and resistance)
 | C0 | 3 | PC0 |
 | LED | 8 | PC2 |
 | KEY | 11 | PB4 |
-| **SCL** | **10** | **PD2** |
-| **SDA** | **9** | **PC3** |
+| pad labelled "SCL" | 10 | PD2 (works as **SDA** in the official firmware) |
+| pad labelled "SDA" | 9 | PC3 (works as **SCL** in the official firmware) |
 | SWS (no pad) | 4 | SWS |
 
-SCL and SDA are **swapped** compared to the Wing board file. There are 4.7 kΩ pull-ups (R4/R5)
-to 3V0. In case other batches differ, my patch tries the measured pinout
-first and swaps SCL/SDA automatically if no sensor answers.
+There are 4.7 kΩ pull-ups (R4/R5) to 3V0.
 
-Changes in `zth05-square-board.patch` (against ZigbeeTLc master, version 0.1.4.1):
-
-- SCL = PD2, SDA = PC3, with automatic swap if no sensor is found
-- LCD driver `lcd_zth05.c` (with smiley) instead of `lcd_zy_zth02pro.c`
-- battery type CR2032
-- all supported sensor types enabled
-- Zigbee model stays `TS0201-z`, so Zigbee2MQTT uses its existing ZigbeeTLc converter
-
-To build it yourself: use the `.devcontainer/Dockerfile` of ZigbeeTLc, apply the patch,
-build the `TS0201WING` board, then run `build_bridge.py` on the resulting `.bin`.
+**Optional: my own build with smiley.** `zth05-square-board.patch` (against ZigbeeTLc master 0.1.4.1)
+adds the smiley (LCD driver `lcd_zth05.c`), the CR2032 battery curve and an automatic SCL/SDA swap
+(not needed for my boards, see above). It reports the same model and image type as the official Wing
+image. That means Zigbee2MQTT will later offer the official updates for it too. Installing them is
+fine, you only lose the smiley again. To build it: use the `.devcontainer/Dockerfile` of ZigbeeTLc,
+apply the patch, and build the `TS0201WING` board.
 
 ## 5. How to do the update with Zigbee2MQTT
 
@@ -147,6 +161,15 @@ build the `TS0201WING` board, then run `build_bridge.py` on the resulting `.bin`
 
 Do not run several of these updates at the same time. Close permit join again afterwards.
 
+**Getting the official image (tested path).** The bridge file contains my own build (with smiley).
+If you want the official image instead, send it afterwards as a normal ZigbeeTLc OTA. No bridge and
+no permit join are needed for that step. It took about 14 minutes. The official file
+`1141-0234-01413001-TS0201W.zigbee` has the same version number as my build, so Zigbee2MQTT does not
+offer it as an update. I used an index file pointing to a copy of the official file with the file
+version in the OTA header raised by one (`0x01413002`). Only that header field was changed. Later
+official releases will simply be offered by Zigbee2MQTT.
+
+
 ## 6. Recovery and backup by wire
 
 If anything goes wrong, or if you want a backup of your stock firmware first: the module can
@@ -171,7 +194,7 @@ Tuya's copyrighted code. That is why this repository has no stock dump.
 
 - After the update the byte at `0x77000` is `0xFF` instead of the factory calibration value.
   I have not seen any effect on the radio so far, but I am still watching it.
-- Tested on two devices with stock appVersion 85. Other stock versions are untested.
+- Bridge update tested on three devices with stock appVersion 85, official image afterwards on one. Other stock versions are untested.
 - Battery life with ZigbeeTLc is not yet known for this board.
 
 ## Files
@@ -179,10 +202,10 @@ Tuya's copyrighted code. That is why this repository has no stock dump.
 | File | What |
 |---|---|
 | `1141-d3a3-01983002-Bridge-to-ZigbeeTLc.zigbee` | ready-made bridge OTA file (contains the firmware below) |
-| `ZigbeeTLc_TS0201_ZTH05square_v0141.bin` | ZigbeeTLc 0.1.4.1 built with the patch (for wired flashing) |
+| `ZigbeeTLc_TS0201_ZTH05square_v0141.bin` | ZigbeeTLc 0.1.4.1 built with the patch (with smiley; for wired flashing) |
 | `index.json` | example OTA index for Zigbee2MQTT (adjust `url`) |
 | `build_bridge.py` | builds the bridge file from a ZigbeeTLc `.bin` |
-| `zth05-square-board.patch` | firmware changes for this board |
+| `zth05-square-board.patch` | optional firmware changes (smiley, CR2032, pin auto-swap) |
 | `SHA256SUMS` | checksums |
 
 ## Credits and license
