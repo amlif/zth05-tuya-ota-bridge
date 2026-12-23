@@ -1,5 +1,9 @@
 # OTA from stock Tuya firmware to ZigbeeTLc – square "Wing" TS0201 (ZTH05 / UZ-5T, CR2032)
 
+<img src="https://www.zigbee2mqtt.io/images/devices/ZTH05.png" width="220" alt="square ZTH05-style sensor with LCD and smiley">
+
+*The device (picture: zigbee2mqtt.io, model ZTH05).*
+
 This repository shows how to replace the stock Tuya firmware of a square Zigbee temperature/humidity
 sensor with the free [pvvx/ZigbeeTLc](https://github.com/pvvx/ZigbeeTLc) firmware **over the air**,
 with the normal Zigbee2MQTT OTA function, **without opening the device or soldering**.
