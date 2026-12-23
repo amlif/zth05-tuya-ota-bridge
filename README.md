@@ -131,13 +131,17 @@ build the `TS0201WING` board, then run `build_bridge.py` on the resulting `.bin`
    If the sensor is asleep, Z2M answers "Device didn't respond to OTA request". Just press the
    button again and resend.
 5. Watch the progress in the Z2M frontend (device → OTA). Do not remove the battery.
-6. At the end the device reboots, the bootloader unpacks the new firmware (a few seconds), and
-   the device comes back as **`TS0201-z`, software build `3001-0141`** with the same IEEE address.
-   **No re-pairing was needed**, and all Home Assistant entities were kept.
+6. **When the transfer reaches 100 %, allow joining in Zigbee2MQTT ("Permit join", 254 s).**
+   The device reboots, the bootloader unpacks the new firmware (a few seconds), and ZigbeeTLc
+   then rejoins the network by itself. Without permit join it stays offline, and the old interview
+   data in Z2M still shows `TS0201` / appVersion 85, which looks like a failed update.
+   After the rejoin the device shows up as **`TS0201-z`, software build `3001-0141`**, with the
+   same IEEE address. No button press or reset was needed, and all Home Assistant entities
+   (same friendly name) were kept.
 7. Afterwards, configure reporting again (for example temperature 0.1 °C, humidity 1 %,
    min 60 s, max 600 s).
 
-Do not run several of these updates at the same time.
+Do not run several of these updates at the same time. Close permit join again afterwards.
 
 ## 6. Recovery and backup by wire
 
