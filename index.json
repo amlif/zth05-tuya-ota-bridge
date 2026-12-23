@@ -1,0 +1,15 @@
+[
+  {
+    "fileVersion": 26750978,
+    "fileSize": 192574,
+    "manufacturerCode": 4417,
+    "imageType": 54179,
+    "sha512": "a7d8397ce934e99bc4333bb46bb94341236425d1301c96f9de0c595df1539055ce4a1ecc826e5c1ee95064ae1e70a21896a7099b4eb5626c787e68ba2238ae8c",
+    "otaHeaderString": "Tuya to ZigbeeTlc",
+    "modelId": "TS0201",
+    "manufacturerName": [
+      "Wing"
+    ],
+    "url": "/app/data/ota-custom/1141-d3a3-01983002-Bridge-to-ZigbeeTLc.zigbee"
+  }
+]

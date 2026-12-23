@@ -1,0 +1,121 @@
+--- orig/board_ts0201_wing.h
++++ src/board_ts0201_wing.h
+@@ -55,10 +55,10 @@
+ #define ZCL_BASIC_MODEL_ID	   {8,'T','S','0','2','0','1','-','z'} // TS0201-z
+ 
+ // Battery & RF Power
+-#define USE_BATTERY 	BATTERY_2AAA
++#define USE_BATTERY 	BATTERY_CR2032 // square ZTH05-style board: CR2032
+ 
+ // DISPLAY
+-#define SHOW_SMILEY			0
++#define SHOW_SMILEY			1 // LCD with smiley (driver lcd_zth05.c)
+ #define	USE_DISPLAY			1
+ #define LCD_BUF_SIZE		6
+ #define LCD_CMP_BUF_SIZE	(LCD_BUF_SIZE + 1)
+@@ -78,16 +78,24 @@
+ #define	USE_I2C_DRV			I2C_DRV_SOFT // Soft I2C
+ #define	I2C_CLOCK			400000
+ 
+-// I2C - SCL
+-#define I2C_SCL 			GPIO_PC3
++// Square ZTH05-style board (measured): SCL = PD2, SDA = PC3 (swapped vs. Wing).
++// Auto-swap if no sensor answers (see sensor_th.c, i2c_drv.c).
++#define I2C_PIN_AUTOSWAP	1
++#define I2C_SCL_DEF			GPIO_PD2
++#define I2C_SDA_DEF			GPIO_PC3
++#define I2C_SCL				i2c_pin_scl
++#define I2C_SDA				i2c_pin_sda
++extern unsigned int i2c_pin_scl, i2c_pin_sda;
++void i2c_swap_pins(void);
++
++// I2C - Pin PC3
+ #define PC3_FUNC			AS_GPIO
+ #define PC3_INPUT_ENABLE	1
+ #define PC3_OUTPUT_ENABLE	0
+ #define PC3_DATA_OUT		0
+ #define PULL_WAKEUP_SRC_PC3	PM_PIN_PULLUP_10K // Board has hardware pull-ups
+ 
+-// I2C - SDA
+-#define I2C_SDA 			GPIO_PD2
++// I2C - Pin PD2
+ #define PD2_FUNC			AS_GPIO
+ #define PD2_INPUT_ENABLE	1
+ #define PD2_OUTPUT_ENABLE	0
+@@ -95,11 +103,11 @@
+ #define PULL_WAKEUP_SRC_PD2	PM_PIN_PULLUP_10K // Board has hardware pull-ups
+ 
+ // Sensor T&H
+-#define USE_SENSOR_CHT8305		0
+-#define USE_SENSOR_CHT8215		0
+-#define USE_SENSOR_AHT20_30		0
+-#define USE_SENSOR_SHT4X		0
+-#define USE_SENSOR_SHTC3		0
++#define USE_SENSOR_CHT8305		1
++#define USE_SENSOR_CHT8215		1
++#define USE_SENSOR_AHT20_30		1
++#define USE_SENSOR_SHT4X		1
++#define USE_SENSOR_SHTC3		1
+ #define USE_SENSOR_SHT30		1
+ 
+ // LED
+--- orig/lcd_zth05.c
++++ src/lcd_zth05.c
+@@ -1,5 +1,5 @@
+ #include "tl_common.h"
+-#if (BOARD == BOARD_ZTH05)
++#if (BOARD == BOARD_ZTH05) || (BOARD == BOARD_TS0201WING)
+ #include "chip_8258/timer.h"
+ #include "i2c_drv.h"
+ #include "lcd.h"
+--- orig/lcd_zy_zth02pro.c
++++ src/lcd_zy_zth02pro.c
+@@ -1,6 +1,6 @@
+ 
+ #include "tl_common.h"
+-#if (BOARD == BOARD_ZYZTH01) || (BOARD == BOARD_TS0201WING)
++#if (BOARD == BOARD_ZYZTH01)
+ #include "chip_8258/timer.h"
+ #include "i2c_drv.h"
+ #include "lcd.h"
+--- orig/sensor_th.c
++++ src/sensor_th.c
+@@ -851,7 +851,18 @@
+ #else
+ 	sleep_us(250);	// 250 us
+ #endif
+-	if(check_sensor()) {
++	int found = check_sensor();
++#ifdef I2C_PIN_AUTOSWAP
++	if(!found) { // no sensor: swap SCL/SDA and retry
++		i2c_swap_pins();
++		send_i2c_byte(0, 0x06);
++		sleep_us(1000);
++		found = check_sensor();
++		if(!found)
++			i2c_swap_pins(); // back to measured pinout
++	}
++#endif
++	if(found) {
+ 		if(sensor_ht.mode == MMODE_READ_START && sensor_ht.measure_timeout_us) {
+ 			pm_wait_us(sensor_ht.measure_timeout_us);
+ 		} else if(sensor_ht.mode == MMODE_START_WAIT_READ && (!read_sensor())) {
+--- orig/i2c_drv.c
++++ src/patch_z_sdk/i2c_drv.c
+@@ -285,6 +285,16 @@
+ 
+ #elif USE_I2C_DRV == I2C_DRV_SOFT // Soft I2C
+ 
++#ifdef I2C_PIN_AUTOSWAP
++unsigned int i2c_pin_scl = I2C_SCL_DEF;
++unsigned int i2c_pin_sda = I2C_SDA_DEF;
++void i2c_swap_pins(void) {
++	unsigned int t = i2c_pin_scl;
++	i2c_pin_scl = i2c_pin_sda;
++	i2c_pin_sda = t;
++}
++#endif
++
+ #if I2C_CLOCK > 200000
+ #define I2C_TCLK_US	10 // *0.625 us (in 1/16 us)  I2C ~ 222222 Hz
+ #else
