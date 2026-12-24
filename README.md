@@ -126,6 +126,8 @@ Measured pins (for wired flashing):
 
 There are 4.7 kΩ pull-ups (R4/R5) to 3V0.
 
+**Smiley in the official image:** proposed to ZigbeeTLc in [pull request #334](https://github.com/pvvx/ZigbeeTLc/pull/334) (official Wing image + smiley only, tested on this board).
+
 **Optional: my own build with smiley.** `zth05-square-board.patch` (against ZigbeeTLc master 0.1.4.1)
 adds the smiley (LCD driver `lcd_zth05.c`), the CR2032 battery curve and an automatic SCL/SDA swap
 (not needed for my boards, see above). It reports the same model and image type as the official Wing
